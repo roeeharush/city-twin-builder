@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>בונה תאום עירוני</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&display=swap" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <strong>בונה תאום עירוני</strong>
+      <span id="city-name" class="muted"></span>
+    </div>
+    <div id="headline" class="headline"></div>
+    <div class="actions">
+      <button id="download-report" type="button">הורדת דוח</button>
+      <button id="download-twin" type="button">הורדת twin.json</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="panel">
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-tab="questionnaire" aria-selected="true">שאלון</button>
+        <button role="tab" data-tab="overview">סקירה</button>
+        <button role="tab" data-tab="entity">ישות</button>
+        <button role="tab" data-tab="gaps">פערים</button>
+      </nav>
+
+      <section id="tab-questionnaire" class="tab">
+        <p class="muted">עשר שאלות כלליות. התשובות לא מתארות נכסים, הן קובעות איך המערכת מדרגת ומקשרת אותם. כל שינוי בונה את התאום מחדש.</p>
+        <form id="questionnaire"></form>
+      </section>
+
+      <section id="tab-overview" class="tab" hidden></section>
+
+      <section id="tab-entity" class="tab" hidden>
+        <p class="muted">לחצו על ישות במפה.</p>
+      </section>
+
+      <section id="tab-gaps" class="tab" hidden></section>
+    </aside>
+
+    <section class="map-wrap">
+      <div id="map"></div>
+      <div id="sim-banner" class="sim-banner" hidden></div>
+      <div class="legend" id="legend"></div>
+    </section>
+  </main>
+
+  <dialog id="add-dialog">
+    <form method="dialog" id="add-form">
+      <h3>הוספת ישות</h3>
+      <label>סוג <select name="type" id="add-type"></select></label>
+      <label>שם <input name="name" required /></label>
+      <label>הערה <input name="detail" /></label>
+      <p class="muted" id="add-where"></p>
+      <div class="row">
+        <button value="cancel" type="submit" formnovalidate>ביטול</button>
+        <button value="ok" type="submit" class="primary">הוספה</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
