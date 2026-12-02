@@ -218,6 +218,36 @@ export const DATA_OWNER = {
   "industrial-zone": "אגף תכנון בעירייה",
 };
 
+// Who to notify when an entity of a type is hit. Used by the operational view.
+export const RESPONDERS = {
+  substation: "חברת החשמל",
+  "power-plant": "חברת החשמל",
+  reservoir: "תאגיד המים",
+  "pumping-station": "תאגיד המים",
+  wastewater: "תאגיד המים",
+  hydrant: "תאגיד המים · כבאות והצלה",
+  "traffic-light": "אגף תנועה בעירייה · משטרת תנועה",
+  "main-road": "אגף תנועה בעירייה · משטרת תנועה",
+  "street-lighting": "מוקד עירוני 106",
+  camera: "מוקד עירוני 106",
+  "cell-site": "ספקי הסלולר",
+  datacenter: "אגף מערכות מידע בעירייה",
+  hospital: "הנהלת בית החולים · משרד הבריאות",
+  clinic: "קופות החולים",
+  "nursing-home": "משרד הרווחה · אגף רווחה בעירייה",
+  mda: "מד\"א",
+  police: "משטרת ישראל",
+  "fire-station": "כבאות והצלה",
+  shelter: "רשות החירום העירונית",
+  siren: "פיקוד העורף",
+  municipality: "רשות החירום העירונית",
+  school: "אגף חינוך בעירייה",
+  academic: "הנהלת המוסד",
+  residential: "מוקד עירוני 106 · תושבים",
+  "community-center": "אגף קהילה בעירייה",
+  "gas-station": "כבאות והצלה",
+};
+
 export function feedsOf(typeId) {
   return FEEDS[typeId] ?? [];
 }

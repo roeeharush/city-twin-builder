@@ -4,7 +4,7 @@
 
 import city from "../cities/beer-sheva.js";
 import { QUESTIONS, defaultAnswers } from "../model/questionnaire.js";
-import { LINK_KINDS, SECTORS, TYPE, TYPES } from "../model/types.js";
+import { LINK_KINDS, RESPONDERS, SECTORS, TYPE, TYPES } from "../model/types.js";
 import { renderReport } from "../src/report.js";
 import { simulateFailure } from "../src/simulate.js";
 import { buildTwin } from "../src/twin.js";
@@ -41,6 +41,8 @@ const state = {
   hiddenSectors: new Set(),
   // Start small: one area and the core types. "כל העיר" shows everything.
   focus: city.focus ? { ...city.focus } : null,
+  // "setup": the four onboarding steps. "system": the finished twin.
+  mode: store.get(`mode:${city.id}`, "setup"),
   pendingPoint: null,
 };
 
@@ -189,6 +191,30 @@ function drawLegend() {
 }
 
 // ---------- panels ----------
+// Step buttons ("הבא") and the finish button, wherever they are rendered.
+document.addEventListener("click", (event) => {
+  const next = event.target.closest("[data-next]");
+  if (next) showTab(next.dataset.next);
+  if (event.target.closest("[data-finish]")) setMode("system");
+});
+
+function setMode(mode) {
+  state.mode = mode;
+  store.set(`mode:${city.id}`, mode);
+  document.body.classList.toggle("mode-system", mode === "system");
+  state.simulation = null;
+  $("sim-banner").hidden = true;
+  if (mode === "system") {
+    renderSystem();
+    showTab("system");
+  } else {
+    showTab("questionnaire");
+  }
+  renderHeadline();
+  drawPoints();
+  drawLinks();
+}
+
 function showTab(id) {
   document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === id)));
   document.querySelectorAll(".tab").forEach((t) => (t.hidden = t.id !== `tab-${id}`));
@@ -220,6 +246,14 @@ function renderQuestionnaire() {
 
 function renderHeadline() {
   const { coverage, links, gaps, entities } = state.twin;
+  if (state.mode === "system") {
+    const critical = entities.filter((e) => e.tier === "critical" || e.tier === "high").length;
+    $("headline").innerHTML = `<div class="stat"><b>${fmt(entities.length)}</b><span>נכסים במעקב</span></div>
+      <div class="stat"><b>${fmt(critical)}</b><span>קריטיים וגבוהים</span></div>
+      <div class="stat"><b>${fmt(links.length)}</b><span>קשרי תלות</span></div>
+      <div class="stat"><b>${fmt(gaps.filter((g) => g.kind === "missing-layer").length)}</b><span>שכבות חסרות</span></div>`;
+    return;
+  }
   const critical = entities.filter((e) => e.tier === "critical").length;
   const stat = (value, label) => `<div class="stat"><b>${value}</b><span>${label}</span></div>`;
   $("headline").innerHTML = [
@@ -261,7 +295,8 @@ function renderOverview() {
     <table><tr><th>סוג</th><th>כמות</th><th>כשהספק נופל</th></tr>${kindRows}</table>
     <h3>מקורות שנשאבו</h3>
     <table><tr><th>מקור</th><th>ישויות</th><th>רשומות</th><th>מפרסם</th></tr>${sourceRows}</table>
-    <p class="muted">נשאב ב-${esc(state.twin.dataFetchedAt.slice(0, 10))}. להרצה מחדש: <code>npm run fetch</code></p>`;
+    <p class="muted">נשאב ב-${esc(state.twin.dataFetchedAt.slice(0, 10))}. להרצה מחדש: <code>npm run fetch</code></p>
+    <div class="step-nav"><button data-next="questionnaire" type="button">הקודם</button><button class="primary" data-next="entity" type="button">הבא: ישויות</button></div>`;
   bindSelectLinks($("tab-overview"));
 }
 
@@ -273,7 +308,8 @@ function renderEntity() {
   const pane = $("tab-entity");
   const entity = state.byId.get(state.selected);
   if (!entity) {
-    pane.innerHTML = `<p class="muted">לחצו על ישות במפה.</p>`;
+    pane.innerHTML = `<p class="muted">לחצו על ישות במפה כדי לראות למה קיבלה את הציון, במה היא תלויה ומה היא מזינה. אפשר גם להסיר ישות שגויה.</p>
+      <div class="step-nav"><button data-next="overview" type="button">הקודם</button><button class="primary" data-next="gaps" type="button">הבא: פערים</button></div>`;
     return;
   }
   const byId = state.byId;
@@ -308,7 +344,8 @@ function renderEntity() {
     ${unresolved.length ? `<p class="muted">תלות שלא נפתרה: ${unresolved.map((u) => esc(TYPE[u.from].he)).join(", ")} (חסר במידע)</p>` : ""}
     <h3>מזינה את (${feeds.length})</h3>
     <ul class="list">${rowsOf(feeds.slice(0, 30), "to") || '<li class="muted">אין</li>'}</ul>
-    ${feeds.length > 30 ? `<p class="muted">ועוד ${feeds.length - 30}</p>` : ""}`;
+    ${feeds.length > 30 ? `<p class="muted">ועוד ${feeds.length - 30}</p>` : ""}
+    <div class="step-nav"><button data-next="overview" type="button">הקודם</button><button class="primary" data-next="gaps" type="button">הבא: פערים</button></div>`;
   bindSelectLinks(pane);
   $("simulate").addEventListener("click", () => runSimulation(entity.id));
   $("remove-entity").addEventListener("click", () => {
@@ -341,7 +378,11 @@ function renderGaps() {
       <label class="link" style="cursor:pointer">ייבוא תיקונים<input type="file" id="import-overrides" accept="application/json" hidden></label>
       ${corrections ? '<button id="reset-overrides">איפוס תיקונים</button>' : ""}
     </div>
-    <ul class="list">${items}</ul>`;
+    <ul class="list">${items}</ul>
+    <div class="finish">
+      <p>אפשר לסיים גם כשנשארו פערים. המערכת תסמן את מה שעדיין הערכה, ותמיד אפשר לחזור לכאן ולהשלים.</p>
+      <div class="step-nav"><button data-next="entity" type="button">הקודם</button><button class="primary" data-finish type="button">סיום: הפקת המערכת</button></div>
+    </div>`;
 
   $("tab-gaps").querySelectorAll("[data-add]").forEach((b) =>
     b.addEventListener("click", () => {
@@ -384,7 +425,8 @@ function select(id) {
   drawPoints();
   drawLinks();
   renderEntity();
-  showTab("entity");
+  if (state.mode === "system") renderSystem();
+  else showTab("entity");
 }
 
 function banner(html, onClose) {
@@ -401,6 +443,10 @@ function runSimulation(id) {
   state.simulation = simulateFailure(state.twin, id);
   const sim = state.simulation;
   drawPoints();
+  if (state.mode === "system") {
+    renderSystem();
+    return;
+  }
   const top = sim.affected
     .filter((r) => r.entity.tier === "critical" || r.entity.tier === "high")
     .slice(0, 4)
@@ -454,7 +500,163 @@ function download(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 $("download-report").addEventListener("click", () => download(`${city.id}-report.md`, renderReport(state.twin, city.name), "text/markdown"));
-$("download-twin").addEventListener("click", () => download(`${city.id}-twin.json`, JSON.stringify(state.twin), "application/json"));
+// A "system" is everything a municipality's twin is built from on top of the
+// public data: the answers, the representative's corrections and the area.
+// Loading it rebuilds the same twin anywhere.
+function systemFile() {
+  return {
+    kind: "city-twin-system",
+    version: 1,
+    city: city.id,
+    savedAt: new Date().toISOString(),
+    answers: state.answers,
+    overrides: state.overrides,
+    focus: state.focus,
+  };
+}
+$("download-system").addEventListener("click", () => download(`${city.id}-system.json`, JSON.stringify(systemFile(), null, 2), "application/json"));
+$("back-to-setup").addEventListener("click", () => setMode("setup"));
+$("load-system").addEventListener("change", async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    const system = JSON.parse(await file.text());
+    if (system.kind !== "city-twin-system") throw new Error("זה לא קובץ מערכת");
+    if (system.city !== city.id) throw new Error(`הקובץ שייך לעיר אחרת (${system.city})`);
+    state.answers = { ...defaultAnswers(), ...system.answers };
+    state.overrides = { added: [], removed: [], edited: [], links: [], ...system.overrides };
+    state.focus = system.focus ?? null;
+    store.set(`answers:${city.id}`, state.answers);
+    saveOverrides();
+    renderQuestionnaire();
+    rebuild();
+    fitScope();
+    setMode("system");
+  } catch (error) {
+    $("load-system").insertAdjacentHTML("afterend", `<p class="error">${esc(error.message)}</p>`);
+  }
+});
+
+// ---------- the finished system ----------
+function renderSystem() {
+  const pane = $("tab-system");
+  const twin = state.twin;
+  const tiers = { critical: 0, high: 0, medium: 0, low: 0 };
+  for (const e of twin.entities) tiers[e.tier] += 1;
+  const ranked = [...twin.entities].sort((a, b) => b.criticality - a.criticality);
+  const corrections = state.overrides.added.length + state.overrides.removed.length + state.overrides.edited.length;
+  const sources = new Set(twin.entities.map((e) => e.source?.dataset).filter((d) => d && d !== "manual" && d !== "manual-seed"));
+  const missing = twin.gaps.filter((g) => g.kind === "missing-layer");
+  const sim = state.simulation;
+  const selected = state.byId.get(state.selected);
+
+  const tile = (tier) =>
+    `<div class="tile ${tier}"><b>${fmt(tiers[tier])}</b><span>${TIER_HE[tier]}</span></div>`;
+
+  const options = ranked
+    .slice(0, 20)
+    .map((e) => `<option value="${esc(e.id)}" ${sim?.source.id === e.id ? "selected" : ""}>${esc(e.name)} · ${esc(TYPE[e.type].he)}</option>`)
+    .join("");
+
+  let result = "";
+  if (sim) {
+    const groups = {};
+    for (const row of sim.affected) {
+      const key = `${row.status}:${row.entity.type}`;
+      (groups[key] ??= { status: row.status, type: row.entity.type, items: [] }).items.push(row.entity);
+    }
+    const groupRows = Object.values(groups)
+      .sort((a, b) => (a.status === b.status ? b.items.length - a.items.length : a.status === "failed" ? -1 : 1))
+      .map(
+        (g) => `<li><span class="status ${g.status}">${STATUS_HE[g.status]}</span> ${fmt(g.items.length)} × ${esc(TYPE[g.type].he)}
+          <span class="muted">${g.items.slice(0, 3).map((e) => esc(e.name)).join(", ")}${g.items.length > 3 ? "…" : ""}</span></li>`
+      )
+      .join("");
+    const notify = new Map();
+    for (const type of [sim.source.type, ...sim.affected.map((r) => r.entity.type)]) {
+      const who = RESPONDERS[type];
+      if (who) notify.set(who, [...(notify.get(who) ?? []), TYPE[type].he]);
+    }
+    const notifyRows = [...notify.entries()]
+      .map(([who, types]) => `<li><b>${esc(who)}</b> <span class="muted">· ${esc([...new Set(types)].join(", "))}</span></li>`)
+      .join("");
+    result = `
+      <div class="result">
+        <p><b>אם ${esc(sim.source.name)} נופלת:</b> ${fmt(sim.failed)} נכסים מושבתים ו-${fmt(sim.degraded)} מושפעים${
+          sim.residentsEstimate ? `, כ-${fmt(Math.round(sim.residentsEstimate / 100) * 100)} תושבים באזורים המושפעים (הערכה)` : ""
+        }.</p>
+        ${groupRows ? `<ul class="list">${groupRows}</ul>` : '<p class="muted">אין נכסים תלויים במפה.</p>'}
+        <h4>מי צריך לדעת</h4>
+        <ul class="list">${notifyRows}</ul>
+        <button id="sys-clear" type="button">ניקוי התרחיש</button>
+      </div>`;
+  }
+
+  const selectedCard = selected
+    ? `<div class="card">
+        <p><b>${esc(selected.name)}</b> <span class="tier ${selected.tier}">${selected.criticality}</span></p>
+        <p class="muted">${esc(TYPE[selected.type].he)}${selected.detail ? ` · ${esc(selected.detail)}` : ""}</p>
+        <ul class="factors">${selected.factors
+          .slice(1)
+          .sort((a, b) => b.delta - a.delta)
+          .slice(0, 3)
+          .map((f) => `<li>${esc(f.label)}</li>`)
+          .join("")}</ul>
+        <p class="muted">תלויה ב-${fmt(twin.links.filter((l) => l.to === selected.id).length)} · מזינה ${fmt(twin.links.filter((l) => l.from === selected.id).length)}</p>
+        <button class="primary" id="sys-sim-selected" type="button">מה אם תיפול?</button>
+      </div>`
+    : `<p class="muted">לחצו על נכס במפה.</p>`;
+
+  pane.innerHTML = `
+    <div class="sys-head">
+      <span class="pill">פעילה</span>
+      <h2>תאום דיגיטלי · ${esc(city.name)}</h2>
+      <p class="muted">${esc(state.focus ? `${city.focus.label}, ${fmt(state.focus.radius)} מ'` : "כל העיר")} · נבנתה מ-${fmt(sources.size)} מאגרים ציבוריים${
+        corrections ? ` ו-${fmt(corrections)} תיקוני נציג` : ""
+      }</p>
+    </div>
+
+    <h3>תמונת מצב</h3>
+    <div class="tiles">${tile("critical")}${tile("high")}${tile("medium")}${tile("low")}</div>
+
+    <h3>תרחיש כשל</h3>
+    <div class="scenario">
+      <label for="sys-scenario" class="muted">בחרו נכס ובדקו מה ייפגע אם ייפול</label>
+      <div class="row-inline">
+        <select id="sys-scenario">${options}</select>
+        <button class="primary" id="sys-run" type="button">הרצה</button>
+      </div>
+    </div>
+    ${result}
+
+    <h3>נכס נבחר</h3>
+    ${selectedCard}
+
+    <h3>הנכסים הקריטיים</h3>
+    <ol class="ranked">${ranked
+      .slice(0, 8)
+      .map((e) => `<li><button class="link" data-select="${esc(e.id)}">${esc(e.name)}</button> <span class="tier ${e.tier}">${e.criticality}</span></li>`)
+      .join("")}</ol>
+
+    <h3>מה עוד חסר בתמונה</h3>
+    <p class="muted">${
+      missing.length
+        ? `${fmt(missing.length)} שכבות עדיין חסרות (${missing
+            .slice(0, 4)
+            .map((g) => esc(TYPE[g.type].he))
+            .join(", ")}${missing.length > 4 ? " ועוד" : ""}). עד שיושלמו, הציונים והתרחישים הם הערכה.`
+        : "כל השכבות הצפויות קיימות."
+    }</p>`;
+
+  bindSelectLinks(pane);
+  $("sys-run").addEventListener("click", () => runSimulation($("sys-scenario").value));
+  $("sys-sim-selected")?.addEventListener("click", () => runSimulation(selected.id));
+  $("sys-clear")?.addEventListener("click", () => {
+    state.simulation = null;
+    drawPoints();
+    renderSystem();
+  });
+}
 
 function renderScope() {
   const el = $("scope");
@@ -510,6 +712,7 @@ function rebuild() {
   renderOverview();
   renderGaps();
   renderEntity();
+  if (state.mode === "system") renderSystem();
   drawLegend();
   drawPoints();
   drawLinks();
@@ -526,6 +729,7 @@ async function start() {
   state.snapshot = await response.json();
   rebuild();
   fitScope();
+  setMode(state.mode);
 }
 
 start().catch((error) => {

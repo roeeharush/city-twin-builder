@@ -18,22 +18,28 @@
     <div id="headline" class="headline"></div>
     <div class="actions">
       <button id="download-report" type="button">הורדת דוח</button>
-      <button id="download-twin" type="button">הורדת twin.json</button>
+      <button id="download-system" type="button">שמירת המערכת</button>
+      <button id="back-to-setup" type="button" class="system-only">חזרה להקמה</button>
     </div>
   </header>
 
   <main class="layout">
     <aside class="panel">
-      <nav class="tabs" role="tablist">
-        <button role="tab" data-tab="questionnaire" aria-selected="true">שאלון</button>
-        <button role="tab" data-tab="overview">סקירה</button>
-        <button role="tab" data-tab="entity">ישות</button>
-        <button role="tab" data-tab="gaps">פערים</button>
+      <nav class="tabs setup-only" role="tablist" aria-label="שלבי הקמה">
+        <button role="tab" data-tab="questionnaire" aria-selected="true"><i>1</i> שאלון</button>
+        <button role="tab" data-tab="overview"><i>2</i> סקירה</button>
+        <button role="tab" data-tab="entity"><i>3</i> ישויות</button>
+        <button role="tab" data-tab="gaps"><i>4</i> פערים</button>
       </nav>
 
       <section id="tab-questionnaire" class="tab">
         <p class="muted">עשר שאלות כלליות. התשובות לא מתארות נכסים, הן קובעות איך המערכת מדרגת ומקשרת אותם. כל שינוי בונה את התאום מחדש.</p>
         <form id="questionnaire"></form>
+        <div class="step-nav">
+          <label class="link" for="load-system">טעינת מערכת קיימת</label>
+          <input type="file" id="load-system" accept="application/json" hidden>
+          <button class="primary" data-next="overview" type="button">הבא: סקירה</button>
+        </div>
       </section>
 
       <section id="tab-overview" class="tab" hidden></section>
@@ -43,6 +49,8 @@
       </section>
 
       <section id="tab-gaps" class="tab" hidden></section>
+
+      <section id="tab-system" class="tab" hidden></section>
     </aside>
 
     <section class="map-wrap">
