@@ -39,6 +39,8 @@ const state = {
   selected: null,
   simulation: null,
   hiddenSectors: new Set(),
+  // Start small: one area and the core types. "כל העיר" shows everything.
+  focus: city.focus ? { ...city.focus } : null,
   pendingPoint: null,
 };
 
@@ -109,7 +111,11 @@ function drawPoints() {
       fillColor: color,
       fillOpacity: opacity,
     });
-    marker.bindTooltip(`${esc(entity.name)}<br>${esc(TYPE[entity.type].he)} · ${entity.criticality}`);
+    const anchor = state.focus && ["hospital", "academic", "fire-station"].includes(entity.type);
+    marker.bindTooltip(
+      anchor ? esc(entity.name) : `${esc(entity.name)}<br>${esc(TYPE[entity.type].he)} · ${entity.criticality}`,
+      anchor ? { permanent: true, direction: "top", className: "anchor-label", offset: [0, -6] } : {}
+    );
     marker.on("click", (event) => {
       L.DomEvent.stopPropagation(event);
       if (placePending(event.latlng)) return;
@@ -119,25 +125,34 @@ function drawPoints() {
   }
 }
 
+const LINK_COLOR = { supply: "critical", network: "accent", access: "high", operational: "muted", protection: "low" };
+
+// In the focused view every link is drawn, thin; the selected entity's links
+// stand out. In the whole city only the selected entity's links are drawn.
 function drawLinks() {
   linkLayer.clearLayers();
-  if (!state.selected) return;
   const byId = state.byId;
-  const me = byId.get(state.selected);
+  const all = !!state.focus;
+  if (!all && !state.selected) return;
   for (const link of state.twin.links) {
-    if (link.from !== state.selected && link.to !== state.selected) continue;
-    const other = byId.get(link.from === state.selected ? link.to : link.from);
-    if (!other) continue;
+    const mine = link.from === state.selected || link.to === state.selected;
+    if (!all && !mine) continue;
+    const from = byId.get(link.from);
+    const to = byId.get(link.to);
+    if (!from || !to) continue;
+    if (state.hiddenSectors.has(TYPE[from.type].sector) || state.hiddenSectors.has(TYPE[to.type].sector)) continue;
+    const faded = state.selected && !mine;
     L.polyline(
       [
-        [me.lat, me.lng],
-        [other.lat, other.lng],
+        [from.lat, from.lng],
+        [to.lat, to.lng],
       ],
       {
-        color: link.kind === "supply" ? tok("critical") : link.kind === "network" ? tok("accent") : link.kind === "access" ? tok("high") : tok("muted"),
-        weight: link.kind === "supply" ? 2.5 : 1.5,
-        dashArray: link.kind === "protection" || link.kind === "operational" ? "4 4" : null,
-        opacity: 0.8,
+        color: tok(LINK_COLOR[link.kind] ?? "muted"),
+        weight: mine ? 3 : link.kind === "supply" ? 2 : 1.4,
+        dashArray: link.kind === "protection" || link.kind === "operational" ? "4 5" : null,
+        opacity: faded ? 0.15 : mine ? 0.95 : 0.6,
+        interactive: false,
       }
     ).addTo(linkLayer);
   }
@@ -158,7 +173,12 @@ function drawLegend() {
         `<label><input type="checkbox" data-sector="${id}" ${state.hiddenSectors.has(id) ? "" : "checked"}/> ${esc(SECTORS[id])} (${fmt(count)})</label>`
     )
     .join("");
-  $("legend").innerHTML = `<b>קריטיות</b>${tiers}<hr><b>שכבות</b>${sectors}`;
+  const kinds = state.focus
+    ? `<hr><b>קשרים</b>${Object.entries(LINK_COLOR)
+        .map(([kind, color]) => `<div><span class="line ${kind}" style="border-color:${tok(color)}"></span> ${LINK_KINDS[kind].he}</div>`)
+        .join("")}`
+    : "";
+  $("legend").innerHTML = `<b>קריטיות</b>${tiers}${kinds}<hr><b>שכבות</b>${sectors}`;
   $("legend").querySelectorAll("input[data-sector]").forEach((input) =>
     input.addEventListener("change", () => {
       if (input.checked) state.hiddenSectors.delete(input.dataset.sector);
@@ -436,12 +456,57 @@ function download(name, text, type) {
 $("download-report").addEventListener("click", () => download(`${city.id}-report.md`, renderReport(state.twin, city.name), "text/markdown"));
 $("download-twin").addEventListener("click", () => download(`${city.id}-twin.json`, JSON.stringify(state.twin), "application/json"));
 
+function renderScope() {
+  const el = $("scope");
+  if (!city.focus) {
+    el.hidden = true;
+    return;
+  }
+  const f = state.focus;
+  el.innerHTML = f
+    ? `<b>${esc(city.focus.label)}</b>
+       <label for="scope-radius">רדיוס: <span id="scope-value">${fmt(f.radius)}</span> מ'</label>
+       <input id="scope-radius" type="range" min="300" max="2000" step="100" value="${f.radius}">
+       <span class="muted">${fmt(state.twin.entities.length)} ישויות · ${fmt(state.twin.links.length)} קשרים</span>
+       <button id="scope-city" type="button">כל העיר</button>`
+    : `<b>כל העיר</b> <span class="muted">${fmt(state.twin.entities.length)} ישויות</span>
+       <button id="scope-focus" type="button" class="primary">חזרה ל${esc(city.focus.label)}</button>`;
+  $("scope-radius")?.addEventListener("input", (event) => {
+    $("scope-value").textContent = fmt(event.target.value);
+  });
+  $("scope-radius")?.addEventListener("change", (event) => {
+    state.focus = { ...state.focus, radius: Number(event.target.value) };
+    rebuild();
+    fitScope();
+  });
+  $("scope-city")?.addEventListener("click", () => {
+    state.focus = null;
+    rebuild();
+    fitScope();
+  });
+  $("scope-focus")?.addEventListener("click", () => {
+    state.focus = { ...city.focus };
+    rebuild();
+    fitScope();
+  });
+}
+
+function fitScope() {
+  if (state.focus) {
+    const [lat, lng] = state.focus.center;
+    map.fitBounds(L.latLng(lat, lng).toBounds(state.focus.radius * 2.4));
+  } else {
+    map.setView(city.center, 13);
+  }
+}
+
 function rebuild() {
-  state.twin = buildTwin(state.snapshot, state.answers, state.overrides);
+  state.twin = buildTwin(state.snapshot, state.answers, state.overrides, { focus: state.focus });
   state.byId = new Map(state.twin.entities.map((e) => [e.id, e]));
   if (state.selected && !state.byId.has(state.selected)) state.selected = null;
   if (state.simulation) state.simulation = simulateFailure(state.twin, state.simulation.source.id);
   renderHeadline();
+  renderScope();
   renderOverview();
   renderGaps();
   renderEntity();
@@ -460,6 +525,7 @@ async function start() {
   const response = await fetch(new URL(`../data/${city.id}/snapshot.json`, import.meta.url));
   state.snapshot = await response.json();
   rebuild();
+  fitScope();
 }
 
 start().catch((error) => {

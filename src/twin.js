@@ -6,7 +6,7 @@
 // Every link and every score carries the rule or the answer that produced it,
 // so a representative sitting with the city can check and correct each one.
 
-import { profileFromAnswers } from "../model/questionnaire.js";
+import { QUESTIONS, profileFromAnswers } from "../model/questionnaire.js";
 import { DATA_OWNER, EXPECTED, FEEDS, TYPE, TYPES, linkKind } from "../model/types.js";
 import { distance } from "./geo.js";
 
@@ -205,14 +205,14 @@ export function scoreEntities(entities, links, profile) {
 }
 
 /** What is still missing, ordered by what matters most. */
-export function findGaps({ entities, unresolved, profile, report = [] }) {
+export function findGaps({ entities, unresolved, profile, report = [], excluded = new Set() }) {
   const present = new Set(entities.map((e) => e.type));
   const gaps = [];
 
   for (const typeId of EXPECTED) {
     const type = TYPE[typeId];
     if (!type || (type.sector !== "residential" && !profile.sectors.has(type.sector))) continue;
-    if (present.has(typeId)) continue;
+    if (present.has(typeId) || excluded.has(typeId)) continue;
     const waiting = unresolved.filter((u) => u.from === typeId).reduce((sum, u) => sum + u.consumers, 0);
     gaps.push({
       kind: "missing-layer",
@@ -227,7 +227,7 @@ export function findGaps({ entities, unresolved, profile, report = [] }) {
   }
 
   for (const id of profile.unknowns) {
-    gaps.push({ kind: "unanswered", priority: 50, question: id, title: `שאלה ללא תשובה: ${id}`, detail: "ההערכה משתמשת בברירת מחדל זהירה עד שתתקבל תשובה.", ask: "נציג הרשות" });
+    gaps.push({ kind: "unanswered", priority: 50, question: id, title: `שאלה ללא תשובה: ${QUESTIONS.find((q) => q.id === id)?.text ?? id}`, detail: "ההערכה משתמשת בברירת מחדל זהירה עד שתתקבל תשובה.", ask: "נציג הרשות" });
   }
 
   for (const row of report) {
@@ -258,8 +258,10 @@ export function findGaps({ entities, unresolved, profile, report = [] }) {
 }
 
 /** How much of the expected city the automatic build found by itself. */
-export function coverageOf(entities, profile) {
-  const expected = EXPECTED.filter((id) => TYPE[id].sector === "residential" || profile.sectors.has(TYPE[id].sector));
+export function coverageOf(entities, profile, excluded = new Set()) {
+  const expected = EXPECTED.filter(
+    (id) => !excluded.has(id) && (TYPE[id].sector === "residential" || profile.sectors.has(TYPE[id].sector))
+  );
   const present = expected.filter((id) => entities.some((e) => e.type === id));
   const automatic = entities.filter((e) => e.confidence?.startsWith("public-data")).length;
   return {
@@ -273,16 +275,40 @@ export function coverageOf(entities, profile) {
   };
 }
 
+/**
+ * Keeps a small area: the given types within a radius of a center, plus the
+ * nearest entity of each `nearest` type wherever it stands. Manual additions
+ * inside the radius are always kept.
+ */
+export function focusEntities(entities, focus) {
+  const center = { lat: focus.center[0], lng: focus.center[1] };
+  const types = new Set(focus.types);
+  const kept = entities.filter(
+    (e) => (types.has(e.type) || e.confidence === "manual") && distance(center, e) <= focus.radius
+  );
+  for (const type of focus.nearest ?? []) {
+    const closest = entities
+      .filter((e) => e.type === type)
+      .sort((a, b) => distance(center, a) - distance(center, b))[0];
+    if (closest && !kept.includes(closest)) kept.push(closest);
+  }
+  return kept;
+}
+
 /** The whole build: snapshot + answers (+ corrections) -> twin. */
-export function buildTwin(snapshot, answers = {}, overrides = {}) {
+export function buildTwin(snapshot, answers = {}, overrides = {}, { focus = null } = {}) {
   const profile = profileFromAnswers(answers);
-  const entities = applyOverrides(snapshot.entities, overrides).filter(bySector(profile));
+  const all = applyOverrides(snapshot.entities, overrides).filter(bySector(profile));
+  const entities = focus ? focusEntities(all, focus) : all;
+  // Types left out on purpose by the focus are not gaps: the data exists.
+  const present = new Set(entities.map((e) => e.type));
+  const excluded = new Set(all.map((e) => e.type).filter((t) => !present.has(t)));
   const { links: inferred, unresolved } = buildLinks(entities, profile);
   const manualLinks = (overrides.links ?? []).map((l) => ({ confidence: "manual", rule: "הוזן ידנית", ...l }));
   const removedLinks = new Set((overrides.removedLinks ?? []).map((l) => `${l.from}->${l.to}`));
   const links = [...inferred.filter((l) => !removedLinks.has(`${l.from}->${l.to}`)), ...manualLinks];
   const scored = scoreEntities(entities, links, profile);
-  const gaps = findGaps({ entities: scored, unresolved, profile, report: snapshot.report });
+  const gaps = findGaps({ entities: scored, unresolved, profile, report: focus ? [] : snapshot.report, excluded });
 
   return {
     city: snapshot.city,
@@ -293,7 +319,8 @@ export function buildTwin(snapshot, answers = {}, overrides = {}) {
     links,
     unresolved,
     gaps,
-    coverage: coverageOf(scored, profile),
+    coverage: coverageOf(scored, profile, excluded),
+    focus,
     sources: snapshot.report,
     types: TYPES,
   };

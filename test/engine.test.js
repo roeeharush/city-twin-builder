@@ -123,3 +123,11 @@ test("the representative's corrections close gaps and are marked as manual", () 
   assert.equal(after.entities.find((e) => e.id === "p").confidence, "manual");
   assert.ok(after.coverage.automaticShare < 1);
 });
+
+test("the focused view keeps a small area and does not report left-out types as gaps", () => {
+  const focus = { center: [31.252, 34.792], radius: 300, types: ["hospital", "traffic-light", "residential"], nearest: ["fire-station"] };
+  const twin = buildTwin(snapshot, {}, {}, { focus });
+  const ids = twin.entities.map((e) => e.id).sort();
+  assert.deepEqual(ids, ["f", "h", "j", "r"], "the far fire station is kept as the nearest one; the substation is left out");
+  assert.ok(!twin.gaps.some((g) => g.type === "substation"), "the substation exists in the data, so it is not a gap");
+});

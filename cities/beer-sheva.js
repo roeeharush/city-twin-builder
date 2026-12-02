@@ -16,6 +16,17 @@ export default {
     [31.31, 34.87],
   ],
   center: [31.2525, 34.7915],
+  // The first view: a small area a person can read at a glance, with the core
+  // types only. The whole city stays one click away.
+  focus: {
+    label: "סביב סורוקה",
+    center: [31.2589, 34.8014],
+    radius: 500,
+    types: ["hospital", "academic", "school", "clinic", "traffic-light", "siren", "cell-site", "residential", "shelter"],
+    // Always shown, the nearest one only, even outside the radius: the area
+    // depends on it.
+    nearest: ["fire-station"],
+  },
   ckan: "https://data.gov.il/api/3/action",
   organization: "beer-sheva",
   sources: [
@@ -47,6 +58,8 @@ export default {
       resource: "7f3009dd-b299-462c-8a6d-9c645b68059f", // the 2026 list
       publisher: "כבאות והצלה לישראל",
       type: "fire-station",
+      dedupe: 50,
+      dedupeAnyName: true,
       name: (r) => `תחנת כיבוי ${String(r.Station ?? "").trim()}`,
       detail: (r) => [r.Station_Type, r.Address].filter(Boolean).join(" · "),
     },

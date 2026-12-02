@@ -173,3 +173,33 @@ dialog input, dialog select { font: inherit; padding: 6px; border: 1px solid var
   .map-wrap { height: 55vh; order: -1; }
   .panel { border-left: 0; }
 }
+
+.scope {
+  position: absolute;
+  bottom: 18px;
+  right: 12px;
+  z-index: 500;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 220px;
+  max-width: calc(100% - 24px);
+}
+.scope input[type="range"] { width: 100%; accent-color: var(--accent); }
+.line { display: inline-block; width: 18px; border-top: 2px solid; vertical-align: middle; }
+.line.protection, .line.operational { border-top-style: dashed; }
+.leaflet-tooltip.anchor-label {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  font-weight: 500;
+  box-shadow: none;
+}
+.leaflet-tooltip { background: var(--panel); color: var(--text); border-color: var(--line); }
+@media (max-width: 860px) {
+  .scope { bottom: auto; top: 12px; right: 12px; min-width: 0; }
+}

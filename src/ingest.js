@@ -141,11 +141,12 @@ export function normalize(source, records, city, meta = {}) {
   }
 
   // Several records can describe one asset (four signal heads of one junction).
-  // `dedupe` merges same-named records that stand within that many meters.
+  // `dedupe` merges same-named records that stand within that many meters
+  // (any name, with `dedupeAnyName`: one station listed twice under two names).
   if (source.dedupe && !source.aggregate) {
     const kept = [];
     for (const entity of entities) {
-      const twin = kept.find((k) => k.name === entity.name && distance(k, entity) <= source.dedupe);
+      const twin = kept.find((k) => (source.dedupeAnyName || k.name === entity.name) && distance(k, entity) <= source.dedupe);
       if (twin) {
         twin.merged = (twin.merged ?? 1) + 1;
         stats.merged = (stats.merged ?? 0) + 1;
