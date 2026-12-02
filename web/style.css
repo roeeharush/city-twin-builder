@@ -1,19 +1,58 @@
 :root {
-  --bg: #f6f7f9;
+  --bg: #f4f6f9;
   --panel: #ffffff;
-  --line: #e3e6eb;
-  --text: #1c2430;
-  --muted: #667085;
-  --accent: #2463eb;
+  --panel-2: #eef1f5;
+  --line: #dfe3ea;
+  --text: #17202c;
+  --muted: #5f6b7c;
+  --accent: #1f5fd6;
+  --on-accent: #ffffff;
+  --road: #a9b2c0;
   --critical: #d92d20;
-  --high: #f79009;
-  --medium: #2e90fa;
-  --low: #98a2b3;
-  --failed: #b42318;
-  --degraded: #f79009;
+  --high: #e07b00;
+  --medium: #2e7fe0;
+  --low: #8f99a8;
+  --alert-bg: #fff4f2;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161d;
+    --panel: #18202a;
+    --panel-2: #1f2934;
+    --line: #2c3744;
+    --text: #e6ebf1;
+    --muted: #9aa6b5;
+    --accent: #6ea0ff;
+    --on-accent: #0c1420;
+    --road: #5a6a80;
+    --critical: #ff6b5e;
+    --high: #ffad42;
+    --medium: #63a6ff;
+    --low: #6f7b8a;
+    --alert-bg: #2a1a19;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161d;
+  --panel: #18202a;
+  --panel-2: #1f2934;
+  --line: #2c3744;
+  --text: #e6ebf1;
+  --muted: #9aa6b5;
+  --accent: #6ea0ff;
+  --on-accent: #0c1420;
+  --road: #5a6a80;
+  --critical: #ff6b5e;
+  --high: #ffad42;
+  --medium: #63a6ff;
+  --low: #6f7b8a;
+  --alert-bg: #2a1a19;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
 body {
   font-family: "Heebo", system-ui, sans-serif;
@@ -23,6 +62,7 @@ body {
 }
 button {
   font: inherit;
+  color: var(--text);
   border: 1px solid var(--line);
   background: var(--panel);
   border-radius: 8px;
@@ -30,7 +70,7 @@ button {
   cursor: pointer;
 }
 button:hover { border-color: var(--accent); }
-button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .muted { color: var(--muted); }
 
 .top {
@@ -72,7 +112,10 @@ legend { font-weight: 500; padding: 0 4px; }
 fieldset label { display: flex; gap: 6px; align-items: center; padding: 2px 0; }
 
 .map-wrap { position: relative; }
-#map { position: absolute; inset: 0; }
+#map { position: absolute; inset: 0; background: var(--panel-2); }
+.leaflet-container { font: inherit; }
+.leaflet-control-attribution { background: var(--panel) !important; color: var(--muted) !important; }
+.leaflet-control-attribution a { color: var(--accent) !important; }
 .legend {
   position: absolute;
   bottom: 18px;
@@ -95,7 +138,7 @@ fieldset label { display: flex; gap: 6px; align-items: center; padding: 2px 0; }
   left: 12px;
   margin: 0 auto;
   max-width: 560px;
-  background: #fff5f5;
+  background: var(--alert-bg);
   border: 1px solid var(--critical);
   border-radius: 10px;
   padding: 8px 12px;
@@ -110,7 +153,7 @@ table { width: 100%; border-collapse: collapse; font-size: 13px; }
 td, th { text-align: start; padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
 .bar > i { display: block; height: 100%; background: var(--accent); }
-.tier { padding: 1px 8px; border-radius: 999px; color: #fff; font-size: 12px; }
+.tier { padding: 1px 8px; border-radius: 999px; color: var(--panel); font-size: 12px; }
 .tier.critical { background: var(--critical); }
 .tier.high { background: var(--high); }
 .tier.medium { background: var(--medium); }

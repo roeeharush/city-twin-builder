@@ -10,7 +10,9 @@ import { simulateFailure } from "../src/simulate.js";
 import { buildTwin } from "../src/twin.js";
 
 const TIER_HE = { critical: "קריטי", high: "גבוה", medium: "בינוני", low: "נמוך" };
-const TIER_COLOR = { critical: "#d92d20", high: "#f79009", medium: "#2e90fa", low: "#98a2b3" };
+// Map colors come from the page's theme tokens, so both themes stay readable.
+const tok = (name) => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
+const TIER_COLOR = new Proxy({}, { get: (_, tier) => tok(String(tier)) });
 const STATUS_HE = { failed: "מושבת", degraded: "מושפע" };
 const store = {
   get(key, fallback) {
@@ -50,7 +52,27 @@ L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
   maxZoom: 19,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
 }).addTo(map);
+// A light vector basemap of the main roads (OpenStreetMap), drawn from a local
+// file so the map stays readable where tile servers are unreachable.
+const roadLayer = L.layerGroup().addTo(map);
 const pointLayer = L.layerGroup().addTo(map);
+
+async function drawRoads() {
+  try {
+    const response = await fetch(new URL(`../data/${city.id}/basemap.json`, import.meta.url));
+    if (!response.ok) return;
+    const basemap = await response.json();
+    const css = getComputedStyle(document.documentElement);
+    const color = css.getPropertyValue("--road").trim() || "#9aa3b2";
+    const WEIGHT = { trunk: 3, primary: 2.5, secondary: 1.8, tertiary: 1 };
+    for (const road of basemap.roads) {
+      L.polyline(road.c, { color, weight: WEIGHT[road.k] ?? 1, opacity: 0.7, interactive: false }).addTo(roadLayer);
+    }
+    map.attributionControl.addAttribution(basemap.attribution);
+  } catch {
+    /* the basemap is decoration; the twin works without it */
+  }
+}
 const linkLayer = L.layerGroup().addTo(map);
 
 // In "add" mode a click anywhere, on a marker too, places the new entity.
@@ -77,12 +99,12 @@ function drawPoints() {
     let opacity = 0.85;
     if (sim) {
       const status = entity.id === sim.source.id ? "failed" : simStatus.get(entity.id);
-      color = status === "failed" ? "#b42318" : status === "degraded" ? "#f79009" : "#c0c6d0";
+      color = status === "failed" ? tok("critical") : status === "degraded" ? tok("high") : tok("low");
       opacity = status ? 0.95 : 0.35;
     }
     const marker = L.circleMarker([entity.lat, entity.lng], {
       radius: radiusOf(entity),
-      color: entity.id === state.selected ? "#111" : color,
+      color: entity.id === state.selected ? tok("text") : color,
       weight: entity.id === state.selected ? 3 : 1,
       fillColor: color,
       fillOpacity: opacity,
@@ -112,7 +134,7 @@ function drawLinks() {
         [other.lat, other.lng],
       ],
       {
-        color: link.kind === "supply" ? "#b42318" : link.kind === "network" ? "#7a5af8" : link.kind === "access" ? "#f79009" : "#667085",
+        color: link.kind === "supply" ? tok("critical") : link.kind === "network" ? tok("accent") : link.kind === "access" ? tok("high") : tok("muted"),
         weight: link.kind === "supply" ? 2.5 : 1.5,
         dashArray: link.kind === "protection" || link.kind === "operational" ? "4 4" : null,
         opacity: 0.8,
@@ -428,10 +450,14 @@ function rebuild() {
   drawLinks();
 }
 
+// Re-color the map when the viewer switches theme.
+window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => state.twin && (drawLegend(), drawPoints(), drawLinks()));
+
 async function start() {
   $("city-name").textContent = `· ${city.name}`;
   renderQuestionnaire();
-  const response = await fetch(`../data/${city.id}/snapshot.json`);
+  drawRoads();
+  const response = await fetch(new URL(`../data/${city.id}/snapshot.json`, import.meta.url));
   state.snapshot = await response.json();
   rebuild();
 }
