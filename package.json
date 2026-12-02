@@ -1,0 +1,14 @@
+{
+  "name": "city-twin-builder",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Builds a first municipal digital twin from public data and a short questionnaire",
+  "type": "module",
+  "scripts": {
+    "fetch": "node bin/fetch.js",
+    "build": "node bin/build.js",
+    "test": "node --test test/*.test.js",
+    "serve": "node bin/serve.js"
+  },
+  "engines": { "node": ">=20" }
+}
